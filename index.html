@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MaListe — Courses & Suivi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js pour les graphiques d'évolution des prix -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SortableJS pour le glisser-déposer fluide sur mobile et desktop -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#4f46e5',
+                            600: '#4338ca',
+                            700: '#3730a3',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Optimisations mobile-first et animations fluides */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f3f4f6;
+        }
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 0.5rem);
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        /* Styles pour le glisser-déposer (SortableJS) */
+        .sortable-ghost {
+            opacity: 0.4;
+            transform: scale(0.98);
+            border-color: #4f46e5 !important;
+            background-color: #eef2ff !important;
+        }
+        .sortable-drag {
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+            cursor: grabbing;
+        }
+        .drag-handle {
+            touch-action: none;
+            cursor: grab;
+        }
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-800 antialiased flex justify-center min-h-screen">
+
+    <!-- Conteneur mobile-first centré (max-w-md sur desktop pour un rendu type app iOS/Android) -->
+    <div id="app" class="w-full max-w-md bg-slate-50 min-h-screen flex flex-col relative shadow-2xl overflow-x-hidden">
+
+        <!-- En-tête fixe -->
+        <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 pt-4 pb-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-500/30">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">MaListe</h1>
+                        <p id="header-subtitle" class="text-[11px] font-medium text-slate-500 mt-0.5">Suivi intelligent de vos courses</p>
+                    </div>
+                </div>
+                <!-- Raccourci vers les paramètres -->
+                <button id="btn-open-settings" title="Paramètres" class="p-2.5 rounded-xl text-slate-500 hover:bg-slate-100 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Contenu principal avec padding bas pour la barre de navigation -->
+        <main class="flex-1 pb-28 px-4 pt-4">
+
+            <!-- ========================================== -->
+            <!-- VUE 1 : LISTE DE COURSES ACTIVE            -->
+            <!-- ========================================== -->
+            <section id="view-list" class="space-y-4">
+                
+                <!-- Carte récapitulative des totaux -->
+                <div class="bg-gradient-to-br from-brand-600 to-indigo-700 rounded-2xl p-4 text-white shadow-lg shadow-brand-500/20">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <p class="text-xs font-medium text-indigo-100 uppercase tracking-wider">Total estimé</p>
+                            <p id="total-estimated" class="text-3xl font-extrabold tracking-tight mt-0.5">0,00 €</p>
+                        </div>
+                        <span id="items-progress-badge" class="bg-white/20 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">
+                            0 / 0
+                        </span>
+                    </div>
+
+                    <!-- Barre de progression du panier -->
+                    <div class="w-full h-2 bg-white/20 rounded-full overflow-hidden mb-3">
+                        <div id="cart-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+
+                    <!-- Totaux estimés par enseigne (présentés en colonnes) -->
+                    <div id="totals-by-store-container" class="hidden mt-3 pt-2.5 border-t border-white/15">
+                        <p class="text-[10px] font-semibold text-indigo-200 uppercase tracking-wider mb-1.5">Par enseigne</p>
+                        <div id="totals-by-store-grid" class="grid grid-cols-3 gap-2">
+                            <!-- Colonnes générées dynamiquement par JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filtres rapides par statut / catégorie -->
+                <div class="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1 -mx-1 px-1">
+                    <button data-filter="ALL" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition">
+                        Tout
+                    </button>
+                    <button data-filter="TODO" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">
+                        À prendre
+                    </button>
+                    <button data-filter="DONE" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">
+                        Dans le panier
+                    </button>
+                </div>
+
+                <!-- Liste des articles groupés par rayon -->
+                <div id="shopping-list-container" class="space-y-4">
+                    <!-- Généré dynamiquement par JS -->
+                </div>
+
+                <!-- État vide -->
+                <div id="list-empty-state" class="hidden text-center py-12 px-4">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-3xl mb-3">
+                        🛒
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Votre liste est vide</h3>
+                    <p class="text-sm text-slate-500 mt-1 mb-4">Ajoutez votre premier article pour commencer vos courses et suivre les prix.</p>
+                    <button onclick="openAddModal()" class="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold shadow-md shadow-brand-500/20 active:scale-95 transition">
+                        + Ajouter un article
+                    </button>
+                </div>
+
+                <!-- Bouton pour vider les articles cochés -->
+                <div id="clear-checked-container" class="hidden pt-2">
+                    <button onclick="clearCheckedItems()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                        Retirer les articles déjà dans le panier
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VUE 2 : DÉPENSES PAR ENSEIGNE              -->
+            <!-- ========================================== -->
+            <section id="view-expenses" class="hidden space-y-4">
+                <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-lg shadow-emerald-500/20">
+                    <p class="text-xs font-medium text-emerald-100 uppercase tracking-wider">Total des dépenses enregistrées</p>
+                    <p id="expenses-grand-total" class="text-3xl font-extrabold tracking-tight mt-0.5">0,00 €</p>
+                    <p id="expenses-total-count" class="text-xs text-emerald-100 mt-1">0 relevé de prix</p>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <h3 class="text-sm font-bold text-slate-800">Répartition par enseigne</h3>
+                        <span id="expenses-stores-count" class="text-xs font-medium text-slate-500">0 enseigne</span>
+                    </div>
+                    <div id="expenses-by-store-list" class="space-y-2.5">
+                        <!-- Généré dynamiquement par JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VUE 3 : ÉVOLUTION DES PRIX & GRAPHIQUES    -->
+            <!-- ========================================== -->
+            <section id="view-prices" class="hidden space-y-4">
+                
+                <!-- Barre de recherche de produit -->
+                <div class="relative">
+                    <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="text" id="price-search-input" placeholder="Rechercher un produit (ex: Beurre, Café...)"
+                        class="w-full pl-11 pr-10 py-3 rounded-2xl bg-white border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 shadow-sm transition">
+                    <button id="price-search-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Carte de graphique détaillé du produit sélectionné -->
+                <div id="price-chart-card" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-[11px] font-semibold text-brand-600 uppercase tracking-wider">Courbe d'évolution</p>
+                            <h2 id="chart-product-name" class="text-lg font-extrabold text-slate-900 mt-0.5 leading-tight">—</h2>
+                            <p id="chart-product-meta" class="text-xs text-slate-500 mt-0.5">—</p>
+                        </div>
+                        <div id="chart-trend-badge" class="shrink-0">
+                            <!-- Badge vert/rouge d'évolution en % -->
+                        </div>
+                    </div>
+
+                    <!-- Indicateurs Min / Moyen / Max -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 text-center">
+                            <p class="text-[10px] font-semibold text-emerald-700 uppercase">Prix Min</p>
+                            <p id="stat-min" class="text-sm font-extrabold text-emerald-800 mt-0.5">—</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center">
+                            <p class="text-[10px] font-semibold text-slate-500 uppercase">Moyenne</p>
+                            <p id="stat-avg" class="text-sm font-extrabold text-slate-800 mt-0.5">—</p>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-100 rounded-xl p-2.5 text-center">
+                            <p class="text-[10px] font-semibold text-rose-700 uppercase">Prix Max</p>
+                            <p id="stat-max" class="text-sm font-extrabold text-rose-800 mt-0.5">—</p>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Chart.js -->
+                    <div class="relative h-52 w-full">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+
+                    <!-- Action rapide : ajouter un nouveau relevé de prix pour ce produit -->
+                    <button id="btn-add-price-entry" class="w-full py-2.5 rounded-xl bg-brand-50 text-brand-700 text-xs font-bold hover:bg-brand-100 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Enregistrer un nouveau relevé de prix
+                    </button>
+
+                    <!-- Historique détaillé des relevés -->
+                    <div class="pt-2 border-t border-slate-100">
+                        <h3 class="text-xs font-bold text-slate-700 mb-2">Historique des relevés</h3>
+                        <div id="product-history-rows" class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                            <!-- Rempli par JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Liste de tous les produits suivis -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <h3 class="text-sm font-bold text-slate-800">Produits suivis</h3>
+                        <span id="tracked-count" class="text-xs font-medium text-slate-500">0 produits</span>
+                    </div>
+                    <div id="tracked-products-list" class="space-y-2">
+                        <!-- Rempli par JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VUE 3 : PARAMÈTRES (ENSEIGNES, PRODUITS)   -->
+            <!-- ========================================== -->
+            <section id="view-settings" class="hidden space-y-5">
+
+                <!-- Gestion des enseignes (Magasins) -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900">Enseignes / Magasins</h2>
+                            <p class="text-[11px] text-slate-500">Utilisées pour l'autocomplétion des articles</p>
+                        </div>
+                        <span id="stores-count-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+                    </div>
+
+                    <form id="form-add-store" class="flex gap-2">
+                        <input type="text" id="new-store-input" required placeholder="Ajouter une enseigne (ex: Bio c' Bon)"
+                            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        <button type="submit" class="shrink-0 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-bold shadow-sm hover:bg-brand-700 active:scale-95 transition">
+                            + Ajouter
+                        </button>
+                    </form>
+
+                    <div id="settings-stores-list" class="flex flex-wrap gap-2 pt-1">
+                        <!-- Généré par JS -->
+                    </div>
+                </div>
+
+                <!-- Gestion du catalogue de produits -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-slate-900">Catalogue de produits</h2>
+                            <p class="text-[11px] text-slate-500">Pré-remplit le rayon et le dernier prix connu</p>
+                        </div>
+                        <span id="catalog-count-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+                    </div>
+
+                    <form id="form-catalog-product" class="space-y-2.5 bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+                        <input type="hidden" id="catalog-original-key">
+                        <div class="flex items-center justify-between">
+                            <span id="catalog-form-title" class="text-xs font-bold text-slate-700">Ajouter un produit au catalogue</span>
+                            <button type="button" id="btn-cancel-catalog-edit" class="hidden text-[11px] font-semibold text-slate-500 hover:text-slate-700">Annuler</button>
+                        </div>
+                        <input type="text" id="catalog-name" required placeholder="Nom du produit (ex: Œufs bio x6)"
+                            class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="catalog-category" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                                <option value="Fruits & Légumes">🥦 Fruits & Légumes</option>
+                                <option value="Frais & Laitiers">🥛 Frais & Laitiers</option>
+                                <option value="Épicerie">🍝 Épicerie</option>
+                                <option value="Boucherie & Poisson">🥩 Boucherie & Poisson</option>
+                                <option value="Boulangerie">🥖 Boulangerie</option>
+                                <option value="Boissons">☕ Boissons</option>
+                                <option value="Hygiène & Entretien">🧼 Hygiène & Entretien</option>
+                                <option value="Surgelés">❄️ Surgelés</option>
+                                <option value="Autre">📦 Autre</option>
+                            </select>
+                            <input type="number" id="catalog-price" min="0" step="0.01" placeholder="Prix (€ optionnel)"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" id="catalog-weight" min="0" step="0.01" placeholder="Poids / Vol. (ex: 250)"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                            <select id="catalog-unit" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                                <option value="">Unité (opt.)</option>
+                                <option value="g">g (grammes)</option>
+                                <option value="kg">kg (kilogrammes)</option>
+                                <option value="L">L (litres)</option>
+                                <option value="mL">mL (millilitres)</option>
+                            </select>
+                        </div>
+                        <button type="submit" id="btn-submit-catalog" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-sm hover:bg-brand-700 active:scale-[0.99] transition">
+                            + Enregistrer dans le catalogue
+                        </button>
+                    </form>
+
+                    <div id="settings-catalog-list" class="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                        <!-- Généré par JS -->
+                    </div>
+                </div>
+
+                <!-- Gestion des données -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-900">Gestion des données</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Toutes vos données MaListe sont sauvegardées localement sur cet appareil.</p>
+                    </div>
+                    <div class="space-y-2">
+                        <button type="button" onclick="confirmAction('demo')" class="w-full py-3 px-4 rounded-xl bg-brand-50 text-brand-700 text-sm font-bold hover:bg-brand-100 active:scale-[0.99] transition text-left flex items-center justify-between">
+                            <span>Recharger les données d'exemple</span>
+                            <span class="text-lg">✨</span>
+                        </button>
+                        <button type="button" onclick="confirmAction('reset')" class="w-full py-3 px-4 rounded-xl bg-rose-50 text-rose-600 text-sm font-bold hover:bg-rose-100 active:scale-[0.99] transition text-left flex items-center justify-between">
+                            <span>Tout réinitialiser</span>
+                            <span class="text-lg">🗑️</span>
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+
+        <!-- Bouton d'action flottant (FAB) pour ajout rapide -->
+        <button id="fab-add" onclick="openAddModal()" aria-label="Ajouter un article"
+            class="fixed bottom-20 right-4 sm:right-[calc(50%-13rem)] z-30 w-14 h-14 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white shadow-xl shadow-brand-600/35 flex items-center justify-center active:scale-90 transition">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+        </button>
+
+        <!-- Barre de navigation inférieure (Bottom Nav) -->
+        <nav class="fixed bottom-0 w-full max-w-md z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 safe-bottom">
+            <div class="grid grid-cols-4 h-16">
+                <button data-tab="list" class="nav-tab flex flex-col items-center justify-center gap-1 text-brand-600 font-semibold transition">
+                    <div class="relative">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                    </div>
+                    <span class="text-[10px]">Ma Liste</span>
+                </button>
+
+                <button data-tab="expenses" class="nav-tab flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <span class="text-[10px]">Dépenses</span>
+                </button>
+
+                <button data-tab="prices" class="nav-tab flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                    </svg>
+                    <span class="text-[10px]">Évolution</span>
+                </button>
+
+                <button data-tab="settings" class="nav-tab flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span class="text-[10px]">Paramètres</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- ========================================== -->
+        <!-- MODALE : AJOUTER / MODIFIER UN ARTICLE     -->
+        <!-- ========================================== -->
+        <div id="modal-item" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs">
+            <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="modal-item-title" class="text-lg font-extrabold text-slate-900">Nouvel article</h2>
+                    <button onclick="closeModal('modal-item')" class="p-2 rounded-full text-slate-400 hover:bg-slate-100">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="form-item" class="space-y-3.5">
+                    <input type="hidden" id="item-id">
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nom du produit *</label>
+                        <input type="text" id="item-name" required list="known-products-datalist" placeholder="Ex: Lait demi-écrémé 1L"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        <datalist id="known-products-datalist"></datalist>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Quantité *</label>
+                            <input type="number" id="item-qty" min="0.1" step="0.1" value="1" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Prix unitaire (€)</label>
+                            <input type="number" id="item-price" min="0" step="0.01" placeholder="Ex: 1.25"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Poids / Volume (opt.)</label>
+                            <input type="number" id="item-weight" min="0" step="0.01" placeholder="Ex: 500, 1.5..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Unité</label>
+                            <select id="item-unit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                                <option value="">Aucune</option>
+                                <option value="g">g (grammes)</option>
+                                <option value="kg">kg (kilogrammes)</option>
+                                <option value="L">L (litres)</option>
+                                <option value="mL">mL (millilitres)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Rayon / Catégorie</label>
+                        <select id="item-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                            <option value="Fruits & Légumes">🥦 Fruits & Légumes</option>
+                            <option value="Frais & Laitiers">🥛 Frais & Laitiers</option>
+                            <option value="Épicerie">🍝 Épicerie</option>
+                            <option value="Boucherie & Poisson">🥩 Boucherie & Poisson</option>
+                            <option value="Boulangerie">🥖 Boulangerie</option>
+                            <option value="Boissons">☕ Boissons</option>
+                            <option value="Hygiène & Entretien">🧼 Hygiène & Entretien</option>
+                            <option value="Surgelés">❄️ Surgelés</option>
+                            <option value="Autre">📦 Autre</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Magasin (optionnel)</label>
+                        <input type="text" id="item-store" list="known-stores-datalist" placeholder="Ex: Carrefour, Lidl, Leclerc..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        <datalist id="known-stores-datalist"></datalist>
+                    </div>
+
+                    <div class="pt-2 flex gap-2.5">
+                        <button type="button" id="btn-delete-item" class="hidden px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-sm font-bold hover:bg-rose-100 active:scale-95 transition">
+                            Supprimer
+                        </button>
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 text-white text-sm font-bold shadow-lg shadow-brand-500/25 hover:bg-brand-700 active:scale-[0.99] transition">
+                            Enregistrer
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODALE : AJOUTER UN RELEVÉ DE PRIX         -->
+        <!-- ========================================== -->
+        <div id="modal-price-entry" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs">
+            <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">Nouveau relevé de prix</h2>
+                        <p id="entry-product-subtitle" class="text-xs font-medium text-brand-600 mt-0.5">—</p>
+                    </div>
+                    <button type="button" onclick="closeModal('modal-price-entry')" class="p-2 rounded-full text-slate-400 hover:bg-slate-100">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="form-price-entry" class="space-y-3.5">
+                    <input type="hidden" id="entry-product-key">
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Prix (€) *</label>
+                            <input type="number" id="entry-price" min="0.01" step="0.01" required placeholder="Ex: 1.25"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+                            <input type="date" id="entry-date" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Magasin (optionnel)</label>
+                        <input type="text" id="entry-store" list="known-stores-datalist" placeholder="Ex: Carrefour, Lidl, Leclerc..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 text-white text-sm font-bold shadow-lg shadow-brand-500/25 hover:bg-brand-700 active:scale-[0.99] transition">
+                        Enregistrer le relevé
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODALE : CONFIRMATION (SANS alert/confirm) -->
+        <!-- ========================================== -->
+        <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+            <div class="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl animate-fade-in space-y-4">
+                <div class="text-center">
+                    <div id="confirm-icon" class="w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mb-3">⚠️</div>
+                    <h2 id="confirm-title" class="text-base font-extrabold text-slate-900">Confirmer l'action</h2>
+                    <p id="confirm-message" class="text-xs text-slate-500 mt-1.5 leading-relaxed">Êtes-vous sûr de vouloir continuer ?</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="closeModal('modal-confirm')" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
+                        Annuler
+                    </button>
+                    <button type="button" id="btn-confirm-execute" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">
+                        Confirmer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Toast -->
+        <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 animate-fade-in">
+            <span id="toast-message">Enregistré !</span>
+        </div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIGURATION & CONSTANTES
+        // ============================================================
+        const STORAGE_KEY_LIST = 'maliste_items_v1';
+        const STORAGE_KEY_HISTORY = 'maliste_price_history_v1';
+        const STORAGE_KEY_STORES = 'maliste_stores_v1';
+
+        const DEFAULT_STORES = ['Carrefour', 'E.Leclerc', 'Lidl', 'Auchan', 'Intermarché', 'Super U', 'Monoprix'];
+
+        const CATEGORY_EMOJIS = {
+            'Fruits & Légumes': '🥦',
+            'Frais & Laitiers': '🥛',
+            'Épicerie': '🍝',
+            'Boucherie & Poisson': '🥩',
+            'Boulangerie': '🥖',
+            'Boissons': '☕',
+            'Hygiène & Entretien': '🧼',
+            'Surgelés': '❄️',
+            'Autre': '📦'
+        };
+
+        // État global de l'application
+        let shoppingList = [];
+        let priceHistory = {}; // Clé: nom normalisé en minuscules -> { name, category, entries: [{ date, price, store }] }
+        let storesList = [];
+        let currentFilter = 'ALL';
+        let selectedProductKey = null;
+        let priceChartInstance = null;
+        let pendingConfirmAction = null;
+
+        // ============================================================
+        // DONNÉES D'EXEMPLE PRÉ-REMPLIES
+        // ============================================================
+        function getDefaultData() {
+            const items = [
+                { id: '1', name: 'Lait demi-écrémé 1L', qty: 6, category: 'Frais & Laitiers', store: 'E.Leclerc', price: 1.15, checked: false },
+                { id: '2', name: 'Pâtes Spaghetti 500g', qty: 2, category: 'Épicerie', store: 'Carrefour', price: 1.49, checked: true },
+                { id: '3', name: 'Beurre doux 250g', qty: 1, category: 'Frais & Laitiers', store: 'Lidl', price: 2.39, checked: false },
+                { id: '4', name: 'Café moulu 250g', qty: 1, category: 'Boissons', store: 'E.Leclerc', price: 4.85, checked: false },
+                { id: '5', name: 'Bananes (kg)', qty: 1.2, category: 'Fruits & Légumes', store: 'Carrefour', price: 1.99, checked: true }
+            ];
+
+            const history = {
+                'lait demi-écrémé 1l': {
+                    name: 'Lait demi-écrémé 1L',
+                    category: 'Frais & Laitiers',
+                    entries: [
+                        { date: '2026-07-12', price: 1.05, store: 'Lidl' },
+                        { date: '2026-08-20', price: 1.09, store: 'E.Leclerc' },
+                        { date: '2026-09-28', price: 1.12, store: 'Carrefour' },
+                        { date: '2026-11-10', price: 1.18, store: 'Carrefour' },
+                        { date: '2026-12-22', price: 1.15, store: 'E.Leclerc' }
+                    ]
+                },
+                'pâtes spaghetti 500g': {
+                    name: 'Pâtes Spaghetti 500g',
+                    category: 'Épicerie',
+                    entries: [
+                        { date: '2026-07-05', price: 1.65, store: 'Monoprix' },
+                        { date: '2026-08-14', price: 1.59, store: 'Carrefour' },
+                        { date: '2026-10-02', price: 1.55, store: 'E.Leclerc' },
+                        { date: '2026-11-18', price: 1.45, store: 'Lidl' },
+                        { date: '2026-12-26', price: 1.49, store: 'Carrefour' }
+                    ]
+                },
+                'beurre doux 250g': {
+                    name: 'Beurre doux 250g',
+                    category: 'Frais & Laitiers',
+                    entries: [
+                        { date: '2026-06-18', price: 2.15, store: 'Lidl' },
+                        { date: '2026-08-03', price: 2.25, store: 'E.Leclerc' },
+                        { date: '2026-09-19', price: 2.49, store: 'Carrefour' },
+                        { date: '2026-11-05', price: 2.55, store: 'Auchan' },
+                        { date: '2026-12-19', price: 2.39, store: 'Lidl' }
+                    ]
+                },
+                'café moulu 250g': {
+                    name: 'Café moulu 250g',
+                    category: 'Boissons',
+                    entries: [
+                        { date: '2026-07-01', price: 3.99, store: 'E.Leclerc' },
+                        { date: '2026-08-25', price: 4.29, store: 'Carrefour' },
+                        { date: '2026-10-12', price: 4.49, store: 'Lidl' },
+                        { date: '2026-11-29', price: 4.75, store: 'Carrefour' },
+                        { date: '2026-12-27', price: 4.85, store: 'E.Leclerc' }
+                    ]
+                },
+                'bananes (kg)': {
+                    name: 'Bananes (kg)',
+                    category: 'Fruits & Légumes',
+                    entries: [
+                        { date: '2026-08-10', price: 1.79, store: 'Lidl' },
+                        { date: '2026-09-22', price: 1.89, store: 'E.Leclerc' },
+                        { date: '2026-11-01', price: 2.09, store: 'Carrefour' },
+                        { date: '2026-12-20', price: 1.99, store: 'Carrefour' }
+                    ]
+                }
+            };
+
+            return { items, history };
+        }
+
+        // ============================================================
+        // INITIALISATION & PERSISTANCE (localStorage)
+        // ============================================================
+        function loadData() {
+            try {
+                const rawList = localStorage.getItem(STORAGE_KEY_LIST);
+                const rawHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+                const rawStores = localStorage.getItem(STORAGE_KEY_STORES);
+
+                if (!rawList && !rawHistory) {
+                    const demo = getDefaultData();
+                    shoppingList = demo.items;
+                    priceHistory = demo.history;
+                    storesList = [...DEFAULT_STORES];
+                    saveData();
+                } else {
+                    shoppingList = rawList ? JSON.parse(rawList) : [];
+                    priceHistory = rawHistory ? JSON.parse(rawHistory) : {};
+                    storesList = rawStores ? JSON.parse(rawStores) : [...DEFAULT_STORES];
+                }
+            } catch (err) {
+                console.error('Erreur chargement localStorage:', err);
+                const demo = getDefaultData();
+                shoppingList = demo.items;
+                priceHistory = demo.history;
+                storesList = [...DEFAULT_STORES];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(shoppingList));
+                localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(priceHistory));
+                localStorage.setItem(STORAGE_KEY_STORES, JSON.stringify(storesList));
+            } catch (err) {
+                console.error('Erreur sauvegarde localStorage:', err);
+            }
+        }
+
+        // ============================================================
+        // UTILITAIRES
+        // ============================================================
+        function formatEuro(val) {
+            const num = Number(val) || 0;
+            return num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        }
+
+        function formatDateFR(isoDate) {
+            if (!isoDate) return '';
+            const [y, m, d] = isoDate.split('-');
+            if (!d) return isoDate;
+            return `${d}/${m}/${y}`;
+        }
+
+        function normalizeKey(name) {
+            return name.trim().toLowerCase();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        function recordPriceToHistory(name, category, price, store = '', customDate = null) {
+            const numPrice = parseFloat(price);
+            if (!name || isNaN(numPrice) || numPrice <= 0) return;
+
+            const key = normalizeKey(name);
+            const today = customDate || new Date().toISOString().split('T')[0];
+
+            if (!priceHistory[key]) {
+                priceHistory[key] = {
+                    name: name.trim(),
+                    category: category || 'Autre',
+                    entries: []
+                };
+            } else {
+                priceHistory[key].category = category || priceHistory[key].category;
+            }
+
+            const entries = priceHistory[key].entries;
+            // Évite les doublons exacts le même jour au même prix et magasin
+            const last = entries[entries.length - 1];
+            if (last && last.date === today && Math.abs(last.price - numPrice) < 0.001 && (last.store || '') === (store || '')) {
+                return;
+            }
+
+            entries.push({
+                date: today,
+                price: numPrice,
+                store: store ? store.trim() : 'Non précisé'
+            });
+
+            // Tri chronologique
+            entries.sort((a, b) => a.date.localeCompare(b.date));
+        }
+
+        // ============================================================
+        // RENDU VUE 1 : LISTE DE COURSES
+        // ============================================================
+        function renderShoppingList() {
+            const container = document.getElementById('shopping-list-container');
+            const emptyState = document.getElementById('list-empty-state');
+            const clearCheckedBtn = document.getElementById('clear-checked-container');
+
+            // Calcul des totaux
+            let totalEst = 0;
+            let totalCart = 0;
+            let checkedCount = 0;
+            const storeTotals = {};
+
+            shoppingList.forEach(item => {
+                const sub = (parseFloat(item.price) || 0) * (parseFloat(item.qty) || 1);
+                totalEst += sub;
+                if (item.checked) {
+                    totalCart += sub;
+                    checkedCount++;
+                }
+                const sKey = (item.store && item.store.trim()) ? item.store.trim() : 'Sans enseigne';
+                storeTotals[sKey] = (storeTotals[sKey] || 0) + sub;
+            });
+
+            const totalItems = shoppingList.length;
+            const progressPct = totalItems > 0 ? Math.round((checkedCount / totalItems) * 100) : 0;
+
+            document.getElementById('total-estimated').textContent = formatEuro(totalEst);
+            document.getElementById('items-progress-badge').textContent = `${checkedCount} / ${totalItems}`;
+            document.getElementById('cart-progress-bar').style.width = `${progressPct}%`;
+
+            // Rendu des totaux par enseigne sous forme de colonnes
+            const storeTotalsContainer = document.getElementById('totals-by-store-container');
+            const storeTotalsGrid = document.getElementById('totals-by-store-grid');
+            const sortedTotalStores = Object.keys(storeTotals).sort((a, b) => {
+                if (a === 'Sans enseigne') return 1;
+                if (b === 'Sans enseigne') return -1;
+                return a.localeCompare(b, 'fr');
+            });
+
+            if (sortedTotalStores.length > 0) {
+                storeTotalsContainer.classList.remove('hidden');
+                storeTotalsGrid.innerHTML = sortedTotalStores.map(storeName => `
+                    <div class="bg-white/10 backdrop-blur-xs rounded-xl px-2 py-2 text-center border border-white/10 flex flex-col justify-center">
+                        <p class="text-[10px] font-semibold text-indigo-100 leading-tight break-words" title="${storeName}">${storeName}</p>
+                        <p class="text-xs font-extrabold text-white mt-0.5">${formatEuro(storeTotals[storeName])}</p>
+                    </div>
+                `).join('');
+            } else {
+                storeTotalsContainer.classList.add('hidden');
+                storeTotalsGrid.innerHTML = '';
+            }
+
+            // Filtrage
+            const filtered = shoppingList.filter(item => {
+                if (currentFilter === 'TODO') return !item.checked;
+                if (currentFilter === 'DONE') return item.checked;
+                return true;
+            });
+
+            if (checkedCount > 0 && currentFilter !== 'TODO') {
+                clearCheckedBtn.classList.remove('hidden');
+            } else {
+                clearCheckedBtn.classList.add('hidden');
+            }
+            // Groupement par enseigne / magasin
+            const grouped = {};
+            filtered.forEach(item => {
+                const storeKey = (item.store && item.store.trim()) ? item.store.trim() : 'Sans enseigne';
+                if (!grouped[storeKey]) grouped[storeKey] = [];
+                grouped[storeKey].push(item);
+            });
+
+            // Tri alphabétique des enseignes (en plaçant "Sans enseigne" à la fin)
+            const sortedStores = Object.keys(grouped).sort((a, b) => {
+                if (a === 'Sans enseigne') return 1;
+                if (b === 'Sans enseigne') return -1;
+                return a.localeCompare(b, 'fr');
+            });
+
+            container.innerHTML = sortedStores.map(storeName => {
+                const items = grouped[storeName];
+                const rowsHtml = items.map(item => {
+                    const priceVal = parseFloat(item.price) || 0;
+                    const qtyVal = parseFloat(item.qty) || 1;
+                    const subtotal = priceVal * qtyVal;
+                    const key = normalizeKey(item.name);
+                    const hist = priceHistory[key];
+                    const catEmoji = CATEGORY_EMOJIS[item.category] || '📦';
+                    let trendHtml = '';
+
+                    if (hist && hist.entries.length >= 2) {
+                        const prev = hist.entries[hist.entries.length - 2].price;
+                        const curr = hist.entries[hist.entries.length - 1].price;
+                        const pct = ((curr - prev) / prev) * 100;
+                        if (Math.abs(pct) >= 0.1) {
+                            const isUp = pct > 0;
+                            trendHtml = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isUp ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                ${isUp ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%
+                            </span>`;
+                        }
+                    }
+
+                    return `
+                        <div data-id="${item.id}" class="sortable-item group flex items-center gap-2.5 p-3 bg-white rounded-2xl border ${item.checked ? 'border-emerald-200/70 bg-emerald-50/30' : 'border-slate-200/80'} shadow-2xs transition">
+                            <!-- Poignée de déplacement (drag & drop mobile/desktop) -->
+                            <div class="drag-handle shrink-0 text-slate-300 hover:text-slate-500 active:text-brand-600 p-1 -ml-1 select-none" aria-label="Déplacer ${item.name}">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/>
+                                    <circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/>
+                                    <circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/>
+                                </svg>
+                            </div>
+
+                            <!-- Case à cocher tactile -->
+                            <button onclick="toggleItemCheck('${item.id}')" aria-label="Cocher ${item.name}"
+                                class="shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition active:scale-90
+                                ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white hover:border-brand-500'}">
+                                ${item.checked ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                            </button>
+
+                            <!-- Infos de l'article (clic pour éditer) -->
+                            <div onclick="openEditModal('${item.id}')" class="flex-1 min-w-0 cursor-pointer">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <p class="text-sm font-bold truncate ${item.checked ? 'line-through text-slate-400' : 'text-slate-900'}">${item.name}</p>
+                                    ${trendHtml}
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
+                                    <span class="font-semibold text-slate-600">x${qtyVal}</span>
+                                    ${item.weight ? `<span class="font-semibold text-slate-600">• ${item.weight}${item.unit || ''}</span>` : ''}
+                                    <span>• ${catEmoji} ${item.category || 'Autre'}</span>
+                                    ${priceVal > 0 ? `<span>• ${formatEuro(priceVal)}/u</span>` : '<span class="text-amber-600">• Prix à renseigner</span>'}
+                                </div>
+                            </div>
+
+                            <!-- Sous-total -->
+                            <div onclick="openEditModal('${item.id}')" class="text-right shrink-0 cursor-pointer">
+                                <p class="text-sm font-extrabold ${item.checked ? 'text-emerald-700' : 'text-slate-900'}">${priceVal > 0 ? formatEuro(subtotal) : '—'}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between px-1">
+                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <span>🏪</span> ${storeName}
+                            </h2>
+                            <span class="text-[11px] font-semibold text-slate-400">${items.length}</span>
+                        </div>
+                        <div class="store-sortable-group space-y-2 min-h-[1.5rem] rounded-2xl" data-store="${storeName.replace(/"/g, '&quot;')}">${rowsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+
+            initSortableGroups();
+            updateKnownProductsDatalist();
+        }
+
+        function initSortableGroups() {
+            if (typeof Sortable === 'undefined') return;
+            document.querySelectorAll('.store-sortable-group').forEach(groupEl => {
+                new Sortable(groupEl, {
+                    group: 'shopping-stores',
+                    handle: '.drag-handle',
+                    animation: 180,
+                    ghostClass: 'sortable-ghost',
+                    dragClass: 'sortable-drag',
+                    onEnd: (evt) => {
+                        const itemId = evt.item.dataset.id;
+                        const targetStoreAttr = evt.to.dataset.store || '';
+                        const newStore = targetStoreAttr === 'Sans enseigne' ? '' : targetStoreAttr;
+
+                        const movedItem = shoppingList.find(i => i.id === itemId);
+                        if (!movedItem) return;
+
+                        const storeChanged = (movedItem.store || '').trim() !== newStore;
+                        movedItem.store = newStore;
+
+                        // Reconstruire l'ordre global de shoppingList selon l'ordre affiché dans le DOM
+                        const newOrderIds = Array.from(document.querySelectorAll('#shopping-list-container .sortable-item'))
+                            .map(el => el.dataset.id);
+
+                        const ordered = [];
+                        newOrderIds.forEach(id => {
+                            const found = shoppingList.find(i => i.id === id);
+                            if (found) ordered.push(found);
+                        });
+                        // Conserver les articles masqués par un filtre (À prendre / Dans le panier)
+                        shoppingList.forEach(item => {
+                            if (!newOrderIds.includes(item.id)) ordered.push(item);
+                        });
+
+                        shoppingList = ordered;
+                        saveData();
+                        renderShoppingList();
+
+                        if (storeChanged) {
+                            showToast(`Déplacé vers ${newStore || 'Sans enseigne'}`);
+                        }
+                    }
+                });
+            });
+        }
+
+        function updateKnownProductsDatalist() {
+            const datalist = document.getElementById('known-products-datalist');
+            const names = Object.values(priceHistory).map(p => p.name);
+            datalist.innerHTML = names.map(n => `<option value="${n}"></option>`).join('');
+        }
+
+        function updateKnownStoresDatalist() {
+            const datalist = document.getElementById('known-stores-datalist');
+            if (!datalist) return;
+            datalist.innerHTML = storesList.map(s => `<option value="${s}"></option>`).join('');
+        }
+
+        function toggleItemCheck(id) {
+            const item = shoppingList.find(i => i.id === id);
+            if (!item) return;
+            item.checked = !item.checked;
+            saveData();
+            renderShoppingList();
+        }
+
+        function clearCheckedItems() {
+            shoppingList = shoppingList.filter(i => !i.checked);
+            saveData();
+            renderShoppingList();
+            showToast('Articles du panier retirés');
+        }
+
+        // ============================================================
+        // RENDU VUE 2 : DÉPENSES PAR ENSEIGNE
+        // ============================================================
+        function renderExpenses() {
+            const storeStats = {};
+            let grandTotal = 0;
+            let totalEntries = 0;
+
+            Object.values(priceHistory).forEach(product => {
+                (product.entries || []).forEach(entry => {
+                    const price = parseFloat(entry.price) || 0;
+                    if (price <= 0) return;
+                    const storeName = (entry.store && entry.store.trim() && entry.store !== 'Non précisé')
+                        ? entry.store.trim()
+                        : 'Non précisé';
+
+                    if (!storeStats[storeName]) {
+                        storeStats[storeName] = { total: 0, count: 0 };
+                    }
+                    storeStats[storeName].total += price;
+                    storeStats[storeName].count += 1;
+                    grandTotal += price;
+                    totalEntries += 1;
+                });
+            });
+
+            document.getElementById('expenses-grand-total').textContent = formatEuro(grandTotal);
+            document.getElementById('expenses-total-count').textContent = `${totalEntries} relevé${totalEntries > 1 ? 's' : ''} de prix enregistré${totalEntries > 1 ? 's' : ''}`;
+
+            const sortedStores = Object.keys(storeStats).sort((a, b) => storeStats[b].total - storeStats[a].total);
+            document.getElementById('expenses-stores-count').textContent = `${sortedStores.length} enseigne${sortedStores.length > 1 ? 's' : ''}`;
+
+            const listContainer = document.getElementById('expenses-by-store-list');
+            if (sortedStores.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">Aucune dépense enregistrée pour le moment.</p>`;
+                return;
+            }
+
+            listContainer.innerHTML = sortedStores.map(storeName => {
+                const stat = storeStats[storeName];
+                const pct = grandTotal > 0 ? Math.round((stat.total / grandTotal) * 100) : 0;
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="text-lg shrink-0">🏪</span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-slate-900 truncate">${storeName}</p>
+                                    <p class="text-[11px] text-slate-500">${stat.count} achat${stat.count > 1 ? 's' : ''} • ${pct}% du total</p>
+                                </div>
+                            </div>
+                            <p class="text-sm font-extrabold text-emerald-700 shrink-0">${formatEuro(stat.total)}</p>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ============================================================
+        // RENDU VUE 3 : ÉVOLUTION DES PRIX & GRAPHIQUE
+        // ============================================================
+        function renderPriceTracker(searchQuery = '') {
+            const keys = Object.keys(priceHistory);
+            const listContainer = document.getElementById('tracked-products-list');
+            const query = searchQuery.trim().toLowerCase();
+
+            const filteredKeys = keys.filter(k => {
+                const p = priceHistory[k];
+                return p.name.toLowerCase().includes(query) || (p.category || '').toLowerCase().includes(query);
+            });
+
+            document.getElementById('tracked-count').textContent = `${filteredKeys.length} produit${filteredKeys.length > 1 ? 's' : ''}`;
+
+            if (!selectedProductKey || !priceHistory[selectedProductKey]) {
+                selectedProductKey = filteredKeys[0] || keys[0] || null;
+            }
+
+            // Affichage de la liste des produits suivis
+            if (filteredKeys.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-sm text-slate-400 py-6">Aucun produit trouvé.</p>`;
+            } else {
+                listContainer.innerHTML = filteredKeys.map(key => {
+                    const p = priceHistory[key];
+                    const entries = p.entries || [];
+                    if (entries.length === 0) return '';
+                    const first = entries[0].price;
+                    const last = entries[entries.length - 1].price;
+                    const diffPct = first > 0 ? ((last - first) / first) * 100 : 0;
+                    const isUp = diffPct > 0;
+                    const isSelected = key === selectedProductKey;
+                    const emoji = CATEGORY_EMOJIS[p.category] || '📦';
+
+                    return `
+                        <button onclick="selectProductForChart('${key.replace(/'/g, "\\'")}')"
+                            class="w-full text-left flex items-center justify-between p-3 rounded-2xl border transition active:scale-[0.99]
+                            ${isSelected ? 'bg-brand-50 border-brand-400 ring-1 ring-brand-400/40' : 'bg-white border-slate-200/80 hover:bg-slate-50'}">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="text-xl shrink-0">${emoji}</span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-slate-900 truncate">${p.name}</p>
+                                    <p class="text-[11px] text-slate-500">${entries.length} relevé${entries.length > 1 ? 's' : ''} • ${p.category}</p>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0 ml-2">
+                                <p class="text-sm font-extrabold text-slate-900">${formatEuro(last)}</p>
+                                ${entries.length >= 2 ? `
+                                    <span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md ${diffPct === 0 ? 'bg-slate-100 text-slate-600' : isUp ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                        ${diffPct > 0 ? '+' : ''}${diffPct.toFixed(1)}%
+                                    </span>
+                                ` : '<span class="text-[10px] text-slate-400">1 relevé</span>'}
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            renderSelectedProductChart();
+        }
+
+        function selectProductForChart(key) {
+            selectedProductKey = key;
+            const searchVal = document.getElementById('price-search-input').value;
+            renderPriceTracker(searchVal);
+            document.getElementById('price-chart-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function renderSelectedProductChart() {
+            const card = document.getElementById('price-chart-card');
+            if (!selectedProductKey || !priceHistory[selectedProductKey] || priceHistory[selectedProductKey].entries.length === 0) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+
+            const product = priceHistory[selectedProductKey];
+            const entries = product.entries;
+            const prices = entries.map(e => e.price);
+
+            const minPrice = Math.min(...prices);
+            const maxPrice = Math.max(...prices);
+            const avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
+            const firstPrice = entries[0].price;
+            const lastPrice = entries[entries.length - 1].price;
+            const totalPct = firstPrice > 0 ? ((lastPrice - firstPrice) / firstPrice) * 100 : 0;
+
+            document.getElementById('chart-product-name').textContent = product.name;
+            document.getElementById('chart-product-meta').textContent = `${product.category} • Dernier prix : ${formatEuro(lastPrice)}`;
+            document.getElementById('stat-min').textContent = formatEuro(minPrice);
+            document.getElementById('stat-avg').textContent = formatEuro(avgPrice);
+            document.getElementById('stat-max').textContent = formatEuro(maxPrice);
+
+            const badge = document.getElementById('chart-trend-badge');
+            if (entries.length < 2) {
+                badge.innerHTML = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Stable</span>`;
+            } else {
+                const isUp = totalPct > 0;
+                const isFlat = Math.abs(totalPct) < 0.05;
+                badge.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold ${isFlat ? 'bg-slate-100 text-slate-600' : isUp ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                    ${isFlat ? '→' : isUp ? '↗' : '↘'} ${totalPct > 0 ? '+' : ''}${totalPct.toFixed(1)}%
+                </span>`;
+            }
+
+            // Historique sous forme de lignes
+            const rowsContainer = document.getElementById('product-history-rows');
+            rowsContainer.innerHTML = [...entries].reverse().map(e => `
+                <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                    <div>
+                        <span class="font-bold text-slate-700">${formatDateFR(e.date)}</span>
+                        <span class="text-slate-400 ml-1.5">• ${e.store || 'Non précisé'}</span>
+                    </div>
+                    <span class="font-extrabold text-slate-900">${formatEuro(e.price)}</span>
+                </div>
+            `).join('');
+
+            // Dessin du graphique Chart.js
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            if (priceChartInstance) {
+                priceChartInstance.destroy();
+            }
+
+            const lineColor = totalPct > 0.05 ? '#e11d48' : totalPct < -0.05 ? '#059669' : '#4f46e5';
+            const fillColor = totalPct > 0.05 ? 'rgba(225, 29, 72, 0.12)' : totalPct < -0.05 ? 'rgba(5, 150, 105, 0.12)' : 'rgba(79, 70, 229, 0.12)';
+
+            priceChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: entries.map(e => formatDateFR(e.date).slice(0, 5)),
+                    datasets: [{
+                        label: 'Prix (€)',
+                        data: prices,
+                        borderColor: lineColor,
+                        backgroundColor: fillColor,
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: lineColor,
+                        pointBorderWidth: 2.5,
+                        pointRadius: 4.5,
+                        pointHoverRadius: 6,
+                        tension: 0.32,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { size: 11, weight: 'bold' },
+                            bodyFont: { size: 12, weight: 'bold' },
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                title: (items) => {
+                                    const e = entries[items[0].dataIndex];
+                                    return `${formatDateFR(e.date)} (${e.store || 'Magasin'})`;
+                                },
+                                label: (item) => ` ${formatEuro(item.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10, weight: '600' }, color: '#64748b' }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 10, weight: '600' },
+                                color: '#64748b',
+                                callback: (v) => v.toFixed(2) + '€'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ============================================================
+        // MODALES & GESTION DES FORMULAIRES
+        // ============================================================
+        function openAddModal() {
+            document.getElementById('modal-item-title').textContent = 'Nouvel article';
+            document.getElementById('item-id').value = '';
+            document.getElementById('item-name').value = '';
+            document.getElementById('item-qty').value = '1';
+            document.getElementById('item-price').value = '';
+            document.getElementById('item-weight').value = '';
+            document.getElementById('item-unit').value = '';
+            document.getElementById('item-category').value = 'Frais & Laitiers';
+            document.getElementById('item-store').value = '';
+            document.getElementById('btn-delete-item').classList.add('hidden');
+            document.getElementById('modal-item').classList.remove('hidden');
+            setTimeout(() => document.getElementById('item-name').focus(), 120);
+        }
+
+        function openEditModal(id) {
+            const item = shoppingList.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('modal-item-title').textContent = 'Modifier l’article';
+            document.getElementById('item-id').value = item.id;
+            document.getElementById('item-name').value = item.name;
+            document.getElementById('item-qty').value = item.qty;
+            document.getElementById('item-price').value = item.price || '';
+            document.getElementById('item-weight').value = item.weight || '';
+            document.getElementById('item-unit').value = item.unit || '';
+            document.getElementById('item-category').value = item.category || 'Autre';
+            document.getElementById('item-store').value = item.store || '';
+            document.getElementById('btn-delete-item').classList.remove('hidden');
+            document.getElementById('modal-item').classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // Pré-remplissage automatique du dernier prix connu lors de la saisie du nom
+        document.getElementById('item-name').addEventListener('change', (e) => {
+            const key = normalizeKey(e.target.value);
+            const hist = priceHistory[key];
+            if (hist && !document.getElementById('item-id').value) {
+                if (hist.category) {
+                    document.getElementById('item-category').value = hist.category;
+                }
+                if (hist.weight && !document.getElementById('item-weight').value) {
+                    document.getElementById('item-weight').value = hist.weight;
+                }
+                if (hist.unit && !document.getElementById('item-unit').value) {
+                    document.getElementById('item-unit').value = hist.unit;
+                }
+                if (hist.entries && hist.entries.length > 0) {
+                    const last = hist.entries[hist.entries.length - 1];
+                    if (!document.getElementById('item-price').value) {
+                        document.getElementById('item-price').value = last.price.toFixed(2);
+                    }
+                    if (last.store && last.store !== 'Non précisé' && !document.getElementById('item-store').value) {
+                        document.getElementById('item-store').value = last.store;
+                    }
+                }
+            }
+        });
+
+        // Soumission formulaire ajout/édition d'article
+        document.getElementById('form-item').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value.trim();
+            const qty = parseFloat(document.getElementById('item-qty').value) || 1;
+            const priceRaw = document.getElementById('item-price').value;
+            const price = priceRaw !== '' ? parseFloat(priceRaw) : 0;
+            const weightRaw = document.getElementById('item-weight').value;
+            const weight = weightRaw !== '' ? parseFloat(weightRaw) : '';
+            const unit = document.getElementById('item-unit').value || '';
+            const category = document.getElementById('item-category').value || 'Autre';
+            const store = document.getElementById('item-store').value.trim();
+
+            if (!name) return;
+
+            if (id) {
+                const item = shoppingList.find(i => i.id === id);
+                if (item) {
+                    item.name = name;
+                    item.qty = qty;
+                    item.price = price;
+                    item.weight = weight;
+                    item.unit = unit;
+                    item.category = category;
+                    item.store = store;
+                }
+            } else {
+                shoppingList.push({
+                    id: String(Date.now()),
+                    name,
+                    qty,
+                    price,
+                    weight,
+                    unit,
+                    category,
+                    store,
+                    checked: false
+                });
+            }
+
+            if (price > 0) {
+                recordPriceToHistory(name, category, price, store);
+            }
+            if (store && !storesList.some(s => s.toLowerCase() === store.toLowerCase())) {
+                storesList.push(store);
+                updateKnownStoresDatalist();
+            }
+
+            saveData();
+            closeModal('modal-item');
+            renderShoppingList();
+            showToast(id ? 'Article mis à jour !' : 'Article ajouté !');
+        });
+
+        // Raccourci en-tête vers l'onglet Paramètres
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+            switchTab('settings');
+        });
+
+        // ============================================================
+        // VUE 3 : PARAMÈTRES (ENSEIGNES, CATALOGUE, DONNÉES)
+        // ============================================================
+        function renderSettings() {
+            updateKnownStoresDatalist();
+            updateKnownProductsDatalist();
+
+            // 1. Enseignes
+            const storesContainer = document.getElementById('settings-stores-list');
+            document.getElementById('stores-count-badge').textContent = storesList.length;
+            if (storesList.length === 0) {
+                storesContainer.innerHTML = '<p class="text-xs text-slate-400">Aucune enseigne enregistrée.</p>';
+            } else {
+                storesContainer.innerHTML = storesList.map((store, idx) => `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">
+                        ${store}
+                        <button type="button" onclick="deleteStore(${idx})" aria-label="Supprimer ${store}" class="text-slate-400 hover:text-rose-600 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </span>
+                `).join('');
+            }
+
+            // 2. Catalogue de produits
+            const catalogContainer = document.getElementById('settings-catalog-list');
+            const keys = Object.keys(priceHistory).sort((a, b) => priceHistory[a].name.localeCompare(priceHistory[b].name));
+            document.getElementById('catalog-count-badge').textContent = keys.length;
+
+            if (keys.length === 0) {
+                catalogContainer.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Votre catalogue est vide.</p>';
+            } else {
+                catalogContainer.innerHTML = keys.map(key => {
+                    const p = priceHistory[key];
+                    const emoji = CATEGORY_EMOJIS[p.category] || '📦';
+                    const lastPrice = (p.entries && p.entries.length > 0) ? p.entries[p.entries.length - 1].price : null;
+                    const escapedKey = key.replace(/'/g, "\\'");
+                    return `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="text-lg shrink-0">${emoji}</span>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
+                                    <p class="text-[11px] text-slate-500 truncate">${p.category}${p.weight ? ` • ${p.weight}${p.unit || ''}` : ''}${lastPrice !== null ? ` • ${formatEuro(lastPrice)}` : ''}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="editCatalogProduct('${escapedKey}')" class="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-brand-600 transition" title="Modifier">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="deleteCatalogProduct('${escapedKey}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-white hover:text-rose-600 transition" title="Supprimer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Ajouter une enseigne
+        document.getElementById('form-add-store').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('new-store-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (storesList.some(s => s.toLowerCase() === name.toLowerCase())) {
+                showToast('Cette enseigne existe déjà');
+                return;
+            }
+            storesList.push(name);
+            input.value = '';
+            saveData();
+            renderSettings();
+            showToast('Enseigne ajoutée !');
+        });
+
+        function deleteStore(index) {
+            storesList.splice(index, 1);
+            saveData();
+            renderSettings();
+            showToast('Enseigne supprimée');
+        }
+
+        // Ajouter / Modifier un produit dans le catalogue
+        document.getElementById('form-catalog-product').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const originalKey = document.getElementById('catalog-original-key').value;
+            const name = document.getElementById('catalog-name').value.trim();
+            const category = document.getElementById('catalog-category').value;
+            const priceVal = parseFloat(document.getElementById('catalog-price').value);
+            const weightRaw = document.getElementById('catalog-weight').value;
+            const weight = weightRaw !== '' ? parseFloat(weightRaw) : '';
+            const unit = document.getElementById('catalog-unit').value || '';
+            if (!name) return;
+
+            const newKey = normalizeKey(name);
+            let existingEntries = [];
+
+            if (originalKey && priceHistory[originalKey]) {
+                existingEntries = priceHistory[originalKey].entries || [];
+                if (originalKey !== newKey) {
+                    delete priceHistory[originalKey];
+                }
+            } else if (priceHistory[newKey]) {
+                existingEntries = priceHistory[newKey].entries || [];
+            }
+
+            priceHistory[newKey] = {
+                name,
+                category,
+                weight,
+                unit,
+                entries: existingEntries
+            };
+
+            if (!isNaN(priceVal) && priceVal > 0) {
+                recordPriceToHistory(name, category, priceVal, '');
+            }
+
+            resetCatalogForm();
+            saveData();
+            renderSettings();
+            showToast(originalKey ? 'Produit mis à jour' : 'Produit ajouté au catalogue');
+        });
+
+        function editCatalogProduct(key) {
+            const p = priceHistory[key];
+            if (!p) return;
+            document.getElementById('catalog-original-key').value = key;
+            document.getElementById('catalog-name').value = p.name;
+            document.getElementById('catalog-category').value = p.category || 'Autre';
+            document.getElementById('catalog-weight').value = p.weight || '';
+            document.getElementById('catalog-unit').value = p.unit || '';
+            const lastPrice = (p.entries && p.entries.length > 0) ? p.entries[p.entries.length - 1].price : '';
+            document.getElementById('catalog-price').value = lastPrice !== '' ? lastPrice.toFixed(2) : '';
+            document.getElementById('catalog-form-title').textContent = 'Modifier le produit';
+            document.getElementById('btn-submit-catalog').textContent = 'Enregistrer les modifications';
+            document.getElementById('btn-cancel-catalog-edit').classList.remove('hidden');
+            document.getElementById('catalog-name').focus();
+        }
+
+        function resetCatalogForm() {
+            document.getElementById('catalog-original-key').value = '';
+            document.getElementById('catalog-name').value = '';
+            document.getElementById('catalog-price').value = '';
+            document.getElementById('catalog-weight').value = '';
+            document.getElementById('catalog-unit').value = '';
+            document.getElementById('catalog-form-title').textContent = 'Ajouter un produit au catalogue';
+            document.getElementById('btn-submit-catalog').textContent = '+ Enregistrer dans le catalogue';
+            document.getElementById('btn-cancel-catalog-edit').classList.add('hidden');
+        }
+
+        document.getElementById('btn-cancel-catalog-edit').addEventListener('click', resetCatalogForm);
+
+        function deleteCatalogProduct(key) {
+            delete priceHistory[key];
+            if (selectedProductKey === key) selectedProductKey = null;
+            saveData();
+            renderSettings();
+            showToast('Produit retiré du catalogue');
+        }
+
+        // Confirmation personnalisée (remplace confirm())
+        function confirmAction(type) {
+            pendingConfirmAction = type;
+            const icon = document.getElementById('confirm-icon');
+            const title = document.getElementById('confirm-title');
+            const msg = document.getElementById('confirm-message');
+            const btn = document.getElementById('btn-confirm-execute');
+
+            if (type === 'demo') {
+                icon.textContent = '✨';
+                icon.className = 'w-12 h-12 mx-auto rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl mb-3';
+                title.textContent = 'Recharger les exemples ?';
+                msg.textContent = 'Vos données actuelles seront remplacées par la liste et les prix de démonstration.';
+                btn.className = 'py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition';
+                btn.textContent = 'Recharger';
+            } else {
+                icon.textContent = '🗑️';
+                icon.className = 'w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mb-3';
+                title.textContent = 'Tout réinitialiser ?';
+                msg.textContent = 'Cette action supprimera définitivement votre liste, votre catalogue et vos historiques de prix.';
+                btn.className = 'py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition';
+                btn.textContent = 'Tout effacer';
+            }
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-confirm-execute').addEventListener('click', () => {
+            closeModal('modal-confirm');
+            if (pendingConfirmAction === 'demo') {
+                restoreDemoData();
+            } else if (pendingConfirmAction === 'reset') {
+                resetAllData();
+            }
+            pendingConfirmAction = null;
+        });
+
+        function restoreDemoData() {
+            const demo = getDefaultData();
+            shoppingList = demo.items;
+            priceHistory = demo.history;
+            storesList = [...DEFAULT_STORES];
+            selectedProductKey = null;
+            saveData();
+            renderShoppingList();
+            renderPriceTracker('');
+            renderSettings();
+            showToast('Données d’exemple chargées');
+        }
+
+        function resetAllData() {
+            shoppingList = [];
+            priceHistory = {};
+            storesList = [];
+            selectedProductKey = null;
+            saveData();
+            renderShoppingList();
+            renderPriceTracker('');
+            renderSettings();
+            showToast('Toutes les données ont été effacées');
+        }
+
+        // ============================================================
+        // NAVIGATION PAR ONGLETS & FILTRES
+        // ============================================================
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-tab').forEach(b => {
+                const isActive = b.dataset.tab === tab;
+                b.classList.toggle('text-brand-600', isActive);
+                b.classList.toggle('font-semibold', isActive);
+                b.classList.toggle('text-slate-400', !isActive);
+                b.classList.toggle('font-medium', !isActive);
+            });
+
+            const viewList = document.getElementById('view-list');
+            const viewExpenses = document.getElementById('view-expenses');
+            const viewPrices = document.getElementById('view-prices');
+            const viewSettings = document.getElementById('view-settings');
+            const fab = document.getElementById('fab-add');
+
+            viewList.classList.add('hidden');
+            viewExpenses.classList.add('hidden');
+            viewPrices.classList.add('hidden');
+            viewSettings.classList.add('hidden');
+
+            if (tab === 'list') {
+                viewList.classList.remove('hidden');
+                fab.classList.remove('hidden');
+                document.getElementById('header-subtitle').textContent = 'Liste de courses active';
+                renderShoppingList();
+            } else if (tab === 'expenses') {
+                viewExpenses.classList.remove('hidden');
+                fab.classList.add('hidden');
+                document.getElementById('header-subtitle').textContent = 'Total des dépenses par enseigne';
+                renderExpenses();
+            } else if (tab === 'prices') {
+                viewPrices.classList.remove('hidden');
+                fab.classList.add('hidden');
+                document.getElementById('header-subtitle').textContent = 'Historique & courbes de prix';
+                renderPriceTracker(document.getElementById('price-search-input').value);
+            } else {
+                viewSettings.classList.remove('hidden');
+                fab.classList.add('hidden');
+                document.getElementById('header-subtitle').textContent = 'Enseignes, catalogue & données';
+                renderSettings();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Suppression d'un article
+        document.getElementById('btn-delete-item').addEventListener('click', () => {
+            const id = document.getElementById('item-id').value;
+            shoppingList = shoppingList.filter(i => i.id !== id);
+            saveData();
+            closeModal('modal-item');
+            renderShoppingList();
+            showToast('Article supprimé');
+        });
+
+        // Ajout manuel d'un relevé de prix depuis l'onglet Évolution
+        document.getElementById('btn-add-price-entry').addEventListener('click', () => {
+            if (!selectedProductKey || !priceHistory[selectedProductKey]) return;
+            const product = priceHistory[selectedProductKey];
+            document.getElementById('entry-product-key').value = selectedProductKey;
+            document.getElementById('entry-product-subtitle').textContent = product.name;
+            document.getElementById('entry-price').value = '';
+            document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('entry-store').value = '';
+            document.getElementById('modal-price-entry').classList.remove('hidden');
+        });
+
+        document.getElementById('form-price-entry').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const key = document.getElementById('entry-product-key').value;
+            const product = priceHistory[key];
+            if (!product) return;
+
+            const price = parseFloat(document.getElementById('entry-price').value);
+            const date = document.getElementById('entry-date').value;
+            const store = document.getElementById('entry-store').value.trim();
+
+            recordPriceToHistory(product.name, product.category, price, store, date);
+            saveData();
+            closeModal('modal-price-entry');
+            renderPriceTracker(document.getElementById('price-search-input').value);
+            renderShoppingList();
+            showToast('Relevé de prix ajouté !');
+        });
+
+        // Filtres rapides par statut
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                currentFilter = chip.dataset.filter;
+                document.querySelectorAll('.filter-chip').forEach(c => {
+                    c.className = 'filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition';
+                });
+                chip.className = 'filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition';
+                renderShoppingList();
+            });
+        });
+
+        // Recherche dans l'onglet Évolution des prix
+        const searchInput = document.getElementById('price-search-input');
+        const searchClear = document.getElementById('price-search-clear');
+        searchInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            searchClear.classList.toggle('hidden', !val);
+            renderPriceTracker(val);
+        });
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            searchClear.classList.add('hidden');
+            renderPriceTracker('');
+        });
+
+        // Fermer les modales en cliquant sur le fond sombre
+        document.querySelectorAll('#modal-item, #modal-price-entry, #modal-confirm').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.add('hidden');
+            });
+        });
+
+        // Lancement initial
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            updateKnownStoresDatalist();
+            renderShoppingList();
+            renderExpenses();
+            renderPriceTracker('');
+            renderSettings();
+        });
+    </script>
+</body>
+</html>
